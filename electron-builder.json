@@ -1,0 +1,58 @@
+{
+  "appId": "com.lucian.workspace",
+  "productName": "LUCIAN WORKSPACE",
+  "npmRebuild": false,
+  "nodeGypRebuild": false,
+  "directories": {
+    "output": "dist-desktop",
+    "buildResources": "electron/resources"
+  },
+  "files": [
+    "electron/main.js",
+    "electron/preload.js",
+    "electron/browser-module.js",
+    "package.json",
+    "!node_modules/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": ".next/standalone",
+      "to": "app-server",
+      "filter": ["**/*"]
+    },
+    {
+      "from": ".next/standalone/node_modules",
+      "to": "app-server/node_modules",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "electron/resources/template.db",
+      "to": "template.db"
+    },
+    {
+      "from": ".next/static",
+      "to": "app-server/.next/static",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "public",
+      "to": "app-server/public",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "prisma",
+      "to": "app-server/prisma",
+      "filter": ["schema.prisma"]
+    }
+  ],
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "LUCIAN WORKSPACE"
+  }
+}

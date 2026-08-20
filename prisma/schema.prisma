@@ -1,0 +1,534 @@
+// LUCIAN CORE - Prisma Schema
+//
+// DATABASE PROVIDER:
+//   For LOCAL DEV (SQLite, no setup required):
+//     provider = "sqlite"
+//     DATABASE_URL="file:./dev.db"
+//
+//   For PRODUCTION on Vercel + Neon PostgreSQL:
+//     provider = "postgresql"
+//     DATABASE_URL="postgresql://user:pass@ep-host.region.aws.neon.tech/dbname?sslmode=require"
+//
+// Just change ONE line below (the `provider` value) and update DATABASE_URL in your .env / Vercel env vars.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // CHANGE THIS to "postgresql" when deploying to Vercel + Neon.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Users & Auth ----------
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  passwordHash  String
+  name          String?
+  role          String    @default("USER") // USER | ADMIN
+  status        String    @default("ACTIVE") // ACTIVE | DISABLED | DELETED
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+
+  settings      UserSettings?
+  trades        Trade[]
+  newsSaves     SavedArticle[]
+  translations  Translation[]
+  notes         Note[]
+  folders       Folder[]
+  chessProgress ChessProgress[]
+  knowledgeProgress KnowledgeProgress[]
+  vectorJobs    VectorJob[]
+  activityLogs  ActivityLog[]
+  resetTokens   PasswordResetToken[]
+}
+
+model UserSettings {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  theme             String   @default("auto") // light | dark | auto
+  language          String   @default("en")
+  sidebarCollapsed  Boolean  @default(false)
+  notifications     Boolean  @default(true)
+  emailAlerts       Boolean  @default(false)
+  // Module: Vector
+  vectorQuality     String   @default("high") // low | medium | high
+  vectorExportFmt   String   @default("svg") // svg | png | pdf
+  vectorOptimize    Boolean  @default(true)
+  // Module: Trading
+  tradingBalance    Float    @default(1000)
+  tradingRiskWarn   Boolean  @default(true)
+  tradingAutoReset  Boolean  @default(true)
+  // Module: News
+  newsLocation      String   @default("us")
+  newsCategories    String   @default("crypto,market,local")
+  // Module: Translator
+  translatorSrcLang String   @default("auto")
+  translatorTgtLang String   @default("en")
+  // Feature flags
+  featureVector     Boolean  @default(true)
+  featureTrading    Boolean  @default(true)
+  featureNews       Boolean  @default(true)
+  featureTranslator Boolean  @default(true)
+  featureChess      Boolean  @default(true)
+  featureKnowledge  Boolean  @default(true)
+  featureWorkspace  Boolean  @default(true)
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  metadata  String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model FeatureFlag {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  enabled   Boolean  @default(true)
+  label     String
+  updatedAt DateTime @updatedAt
+}
+
+// ---------- Module 1: Core Vector Studio ----------
+
+model VectorJob {
+  id           String   @id @default(cuid())
+  userId       String
+  fileName     String
+  sourceFormat String
+  width        Int
+  height       Int
+  svgContent   String
+  preset       String   @default("default")
+  quality      String   @default("high")
+  optimized    Boolean  @default(false)
+  fileSize     Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Module 2: Paper Trading Simulator ----------
+
+model Trade {
+  id          String   @id @default(cuid())
+  userId      String
+  symbol      String
+  side        String   // BUY | SELL
+  quantity    Float
+  price       Float
+  total       Float
+  status      String   @default("OPEN") // OPEN | CLOSED
+  closedAt    DateTime?
+  closePrice  Float?
+  pnl         Float?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Module 3: News Intelligence Feed ----------
+
+model SavedArticle {
+  id          String   @id @default(cuid())
+  userId      String
+  articleId   String
+  title       String
+  description String?
+  url         String
+  source      String
+  category    String
+  imageUrl    String?
+  publishedAt String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, articleId])
+}
+
+// ---------- Module 4: Floating Translator ----------
+
+model Translation {
+  id          String   @id @default(cuid())
+  userId      String
+  sourceText  String
+  sourceLang  String
+  targetLang  String
+  translated  String
+  provider    String   @default("local")
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Module 5: Chess Academy ----------
+
+model ChessProgress {
+  id           String   @id @default(cuid())
+  userId       String
+  lessonId     String
+  lessonType   String   // opening | tactic | strategy | endgame | history
+  completed    Boolean  @default(false)
+  score        Int?
+  timeSpent    Int?
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+// ---------- Module 6: Knowledge Library ----------
+
+model KnowledgeProgress {
+  id           String   @id @default(cuid())
+  userId       String
+  itemId       String
+  category     String   // philosophy | psychology | strategy | leadership | history | development
+  status       String   @default("unread") // unread | reading | read
+  progress     Int      @default(0)
+  notes        String?
+  highlights   String?
+  quotes       String?
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+}
+
+// ---------- Module 7: Personal Knowledge Workspace ----------
+
+model Folder {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String   @default("#71717a")
+  icon      String?
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes Note[]
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  folderId  String?
+  title     String
+  content   String   @default("")
+  type      String   @default("note") // note | idea | book | goal
+  tags      String   @default("")
+  pinned    Boolean  @default(false)
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder Folder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+}
+
+// ---------- Economic Agent: Conversations ----------
+
+model Conversation {
+  id           String    @id @default(cuid())
+  userId       String
+  title        String    @default("New Chat")
+  status       String    @default("ACTIVE") // ACTIVE | ARCHIVED | DELETED
+  summary      String?
+  defaultModel String?
+  projectId    String?
+  businessId   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  archivedAt   DateTime?
+
+  messages Message[]
+
+  @@index([userId, status])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String   // USER | ASSISTANT | SYSTEM | TOOL
+  content        String
+  modelUsed      String?
+  toolCalls      String?  // JSON
+  attachments    String?  // JSON
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------- Economic Agent: Memory ----------
+
+model AgentMemory {
+  id        String   @id @default(cuid())
+  userId    String
+  category  String   // profile | capital | business | investment | trading | opportunity | lesson | fact
+  key       String
+  value     String
+  source    String?  // conversationId or manual
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, category, key])
+  @@index([userId, category])
+}
+
+// ---------- Economic Agent: Settings & Permissions ----------
+
+model AgentSettings {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  enabled        Boolean  @default(false)
+  operatingMode  String   @default("ADVISOR") // ADVISOR | OPERATOR | AUTONOMOUS
+  routingMode    String   @default("smart")   // smart | fixed
+  fixedModel     String?
+  // Provider API keys (encrypted at rest in production; stored server-side only)
+  openrouterKey  String?
+  openaiKey      String?
+  anthropicKey   String?
+  geminiKey      String?
+  deepseekKey    String?
+  // Per-capability switches
+  allowResearch  Boolean  @default(true)
+  allowWorkspace Boolean  @default(true)
+  allowPaperTrading Boolean @default(true)
+  allowRealTrading  Boolean @default(false)
+  allowInvesting    Boolean @default(false)
+  allowTreasuryRead Boolean @default(true)
+  allowTreasurySpend Boolean @default(false)
+  allowSelfUpdate   Boolean @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ---------- Economic Agent: Task Engine ----------
+
+model AgentTask {
+  id             String    @id @default(cuid())
+  userId         String
+  conversationId String?
+  title          String
+  objective      String
+  status         String    @default("PLANNING") // PLANNING | RUNNING | WAITING_FOR_APPROVAL | PAUSED | FAILED | COMPLETED | CANCELLED
+  priority       Int       @default(0)
+  progress       Int       @default(0) // 0-100
+  createdAt      DateTime  @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  steps AgentTaskStep[]
+
+  @@index([userId, status])
+}
+
+model AgentTaskStep {
+  id        String    @id @default(cuid())
+  taskId    String
+  order     Int
+  title     String
+  status    String    @default("PENDING") // PENDING | RUNNING | DONE | FAILED | SKIPPED
+  resultSummary String?
+  createdAt DateTime  @default(now())
+  completedAt DateTime?
+
+  task AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, order])
+}
+
+model AgentApproval {
+  id          String    @id @default(cuid())
+  userId      String
+  taskId      String?
+  actionType  String
+  description String
+  amount      Float?
+  currency    String?
+  riskLevel   String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  status      String    @default("PENDING") // PENDING | APPROVED | REJECTED | EXPIRED
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([userId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  actor     String   @default("user") // user | agent | system
+  action    String
+  category  String   @default("general") // general | financial | workspace | trading | agent
+  amount    Float?
+  currency  String?
+  reason    String?
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, category, createdAt])
+}
+
+// ---------- Economic Research & Businesses ----------
+
+model Opportunity {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  description    String   @default("")
+  score          Int      @default(0) // 0-100
+  demand         String   @default("Unknown")
+  competition    String   @default("Unknown")
+  startupCost    String   @default("")
+  difficulty     String   @default("Medium")
+  revenueModel   String   @default("")
+  risks          String   @default("")
+  recommendation String   @default("")
+  stage          String   @default("DISCOVERED") // DISCOVERED | RESEARCHING | SHORTLISTED | TESTING | APPROVED | BUILDING | LAUNCHED | OPERATING | PROFITABLE | FAILED | PAUSED | REJECTED
+  source         String   @default("manual") // manual | agent
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, stage])
+}
+
+model Business {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String   @default("")
+  status      String   @default("PLANNING") // PLANNING | BUILDING | OPERATING | PAUSED | CLOSED
+  projectId   String?  // linked Dev Workspace project
+  opportunityId String?
+  budget      Float    @default(0)
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  entries BusinessEntry[]
+
+  @@index([userId, status])
+}
+
+model BusinessEntry {
+  id         String   @id @default(cuid())
+  businessId String
+  type       String   // REVENUE | EXPENSE
+  amount     Float
+  category   String   @default("general")
+  note       String   @default("")
+  occurredAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, type])
+}
+
+// ---------- LUCIAN Treasury (blueprint sections 40-45) ----------
+// LUCIAN is a control/interface layer over EXTERNAL financial providers.
+// No fake balances: accounts start UNCONNECTED and show Setup Required
+// until a real provider integration is configured (section 104).
+
+model TreasuryAccount {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  kind      String   // bank | card | crypto | brokerage | exchange
+  provider  String   @default("")  // e.g. stripe | plaid | binance — empty until connected
+  status    String   @default("SETUP_REQUIRED") // SETUP_REQUIRED | CONNECTED | DISABLED
+  // Balance is only meaningful when CONNECTED to a real provider; for
+  // SETUP_REQUIRED accounts it stays null (never faked).
+  balance   Float?
+  currency  String   @default("USD")
+  externalRef String? // provider token/reference — NEVER raw card numbers
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, kind])
+}
+
+model AgentCapitalAllocation {
+  id        String   @id @default(cuid())
+  userId    String
+  pool      String   // business | trading | investing | experiments | research
+  amount    Float    @default(0)
+  spent     Float    @default(0)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([userId, pool])
+}
+
+model TreasuryTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  actor     String   @default("user") // user | agent
+  type      String   // ALLOCATION | DEALLOCATION | AGENT_SPEND | NOTE
+  pool      String?
+  amount    Float
+  currency  String   @default("USD")
+  reason    String   @default("")
+  approvalId String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ---------- Investing (blueprint section 37) ----------
+// Long-term, thesis-driven positions — separate from short-term trading.
+
+model Investment {
+  id           String    @id @default(cuid())
+  userId       String
+  symbol       String
+  name         String    @default("")
+  quantity     Float     @default(0)
+  avgCost      Float     @default(0)
+  status       String    @default("WATCHING") // WATCHING | HOLDING | EXITED
+  thesis       String    @default("")
+  horizon      String    @default("")
+  invalidation String    @default("")
+  reviewAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, status])
+}
